@@ -1,0 +1,68 @@
+name: hookrelay
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://hookrelay:hookrelay@postgres:5432/hookrelay
+  REDIS_URL: redis://redis:6379
+  API_KEY: ${HOOKRELAY_API_KEY:-dev-api-key}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  RETRY_BASE_MS: ${RETRY_BASE_MS:-5000}
+  RETRY_MAX_MS: ${RETRY_MAX_MS:-3600000}
+  DELIVERY_TIMEOUT_MS: ${DELIVERY_TIMEOUT_MS:-10000}
+  BREAKER_COOLDOWN_MS: ${BREAKER_COOLDOWN_MS:-30000}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hookrelay
+      POSTGRES_PASSWORD: hookrelay
+      POSTGRES_DB: hookrelay
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hookrelay"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    # AOF so a Redis restart keeps the schedule; the reconciler covers the rest.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: .
+    image: hookrelay:local
+    command: ["node", "apps/server/dist/api-main.js"]
+    restart: unless-stopped
+    environment: *app-env
+    ports: ["3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/readyz"]
+      interval: 3s
+      retries: 20
+
+  worker:
+    build: .
+    image: hookrelay:local
+    command: ["node", "apps/server/dist/worker-main.js"]
+    restart: unless-stopped
+    environment: *app-env
+    # Lets the worker reach a receiver on your machine (e.g. the chaos script) as host.docker.internal.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      api: { condition: service_healthy }
+    deploy:
+      replicas: 2
+    stop_grace_period: 30s
+
+volumes:
+  pgdata:
+  redisdata:

@@ -1,0 +1,10 @@
+Same baseline run (no process chaos), measured with the earlier consecutive-failure breaker
+(open after 5 consecutive failures). Raw run: before-consecutive-failure-breaker.json
+Latency = completed_at - created_at from Postgres, seconds.
+
+ep          n     attempts/delivery  p50      p95
+flaky       2000  1.54               11.394   28.601
+mostly-ok   2000  1.10                0.002    0.396
+outage      2000  1.01               21.730   26.705
+slow        2000  1.03                0.246    0.398
+very-flaky  2000  1.96               19.623   68.063

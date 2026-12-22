@@ -1,0 +1,55 @@
+{
+  "runId": "mxyqrtpz",
+  "config": {
+    "events": 2000,
+    "rps": 200,
+    "endpoints": [
+      "mostly-ok: 10% HTTP 500",
+      "flaky: 20% 500, 5% 429 Retry-After: 1, 5% reset, 5% processed-then-timeout",
+      "very-flaky: 50% failures (500/502/reset)",
+      "outage: 100% 503 for the first 25 s, then healthy",
+      "slow: 50–400 ms latency, 3% processed-then-timeout"
+    ],
+    "maxAttempts": 15,
+    "workers": 3,
+    "killEverySec": 0,
+    "flushRedisAtSec": 0
+  },
+  "ingest": {
+    "seconds": 10,
+    "eventsPerSec": 200,
+    "errors": 0
+  },
+  "deliveriesExpected": 10000,
+  "firstPass": {
+    "succeeded": 10000,
+    "deadLettered": 0,
+    "timedOut": false,
+    "settleSeconds": 129.4
+  },
+  "dlqReplayed": 0,
+  "final": {
+    "succeeded": 10000,
+    "dead": 0,
+    "pending": 0
+  },
+  "receiver": {
+    "httpRequests": 13297,
+    "requestsPerDelivery": 1.33,
+    "badSignatures": 0,
+    "duplicateProcessing": 197,
+    "duplicateRatePct": 1.97
+  },
+  "chaos": {
+    "workerKills": 0,
+    "redisFlushed": false
+  },
+  "lost": 0,
+  "unknownDeliveries": 0,
+  "endToEndMs": {
+    "p50": 6638,
+    "p95": 32271,
+    "p99": 68120,
+    "max": 122562
+  }
+}

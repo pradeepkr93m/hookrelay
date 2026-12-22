@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hookrelay
+          POSTGRES_PASSWORD: hookrelay
+          POSTGRES_DB: hookrelay_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hookrelay" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://hookrelay:hookrelay@localhost:5432/hookrelay_test
+      TEST_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+    env:
+      # Faster retry/breaker timings so the smoke run settles in a couple of minutes.
+      RETRY_BASE_MS: "500"
+      RETRY_MAX_MS: "8000"
+      DELIVERY_TIMEOUT_MS: "3000"
+      BREAKER_COOLDOWN_MS: "5000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Start the stack
+        run: docker compose up -d --build --wait
+      - name: Short chaos run against the containers
+        run: |
+          npm ci --ignore-scripts
+          npm run build -w @hookrelay/verify -w @hookrelay/chaos
+          node tools/chaos/dist/index.js --api http://localhost:3000 --events 300 --rps 100 \
+            --receiver-host host.docker.internal --receiver-port 4000 --timeout-ms 3000 --settle-timeout 300
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
+      - run: docker compose down -v
+        if: always()

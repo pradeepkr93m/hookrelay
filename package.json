@@ -1,0 +1,21 @@
+{
+  "name": "hookrelay",
+  "private": true,
+  "description": "Self-hosted webhook delivery service: signed, retried, rate-limited, circuit-broken, replayable.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/verify",
+    "apps/server",
+    "apps/dashboard",
+    "tools/chaos"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build -w @hookrelay/verify && npm run build -w @hookrelay/server && npm run build -w @hookrelay/dashboard && npm run build -w @hookrelay/chaos",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "chaos": "npm run start -w @hookrelay/chaos --"
+  }
+}
